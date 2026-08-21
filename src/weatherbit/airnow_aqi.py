@@ -1,0 +1,150 @@
+# sample data
+
+from dataclasses import dataclass
+from datetime import date
+
+import requests
+
+from weatherbit.cache import cache
+from weatherbit.config import Config
+from weatherbit.err import AppError
+from weatherbit.util import is_none_or_empty
+
+OBSERVATION_URL = "https://www.airnowapi.org/aq/observation/current/racode/"
+FORECAST_URL = "https://www.airnowapi.org/aq/forecast/current/"
+
+
+def short_name(api_name) -> str:
+    if api_name == "OZONE":
+        return "O3"
+    elif api_name == "PM2.5":
+        return "PM2.5"
+    else:
+        return api_name
+
+
+def category_number_from_name(name) -> int:
+    if name == "Good":
+        return 1
+    elif name == "Moderate":
+        return 2
+    elif name == "Unhealthy for Sensitive Groups":
+        return 3
+    elif name == "Unhealthy":
+        return 4
+    elif name == "Very Unhealthy":
+        return 5
+    elif name == "Hazardous":
+        return 6
+    return -1
+
+
+@dataclass(frozen=True)
+class AqiBaseComponent:
+    date: str
+    name: str
+    short_name: str
+    category: str
+    category_code: int
+
+
+@dataclass(frozen=True)
+class AqiComponent(AqiBaseComponent):
+    aqi: int
+
+
+@dataclass(frozen=True)
+class AqiResult:
+    reporting_area: str
+    current: list[AqiComponent]
+    forecast: list[AqiBaseComponent]
+
+    @property
+    def aqi(self) -> AqiComponent:
+        return max(self.current, key=lambda c: c.aqi)
+
+    @property
+    def forecast_aqi(self) -> AqiBaseComponent | None:
+        if len(self.forecast) < 1:
+            return None
+
+        return max(self.forecast, key=lambda c: c.category_code)
+
+
+def fetch(url: str, api_key: str, reporting_area: str):
+    resp = requests.get(
+        url,
+        params={
+            "format": "application/json",
+            "reportingAreaCode": reporting_area,
+            "API_KEY": api_key,
+        },
+        timeout=30,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+
+@cache.cached(timeout=3600, key_prefix="aqi_current")
+def fetch_current_aqi_data(api_key: str, reporting_area: str) -> list[AqiComponent]:
+    observations_response = fetch(
+        OBSERVATION_URL, api_key=api_key, reporting_area=reporting_area
+    )
+    observations = []
+    for entry in observations_response:
+        aqi_component = AqiComponent(
+            date=date.fromisoformat(entry["dateObserved"]),
+            name=entry["parameterName"],
+            short_name=short_name(entry["parameterName"]),
+            category=entry["aqiCategoryName"],
+            category_code=category_number_from_name(entry["aqiCategoryName"]),
+            aqi=entry["nowcastAQI"],
+        )
+        observations.append(aqi_component)
+    return observations
+
+
+@cache.cached(timeout=3600, key_prefix="aqi_forecast")
+def fetch_forecast_aqi_data(
+    api_key: str, reporting_area: str
+) -> list[AqiBaseComponent]:
+    forecast_response = fetch(
+        FORECAST_URL, api_key=api_key, reporting_area=reporting_area
+    )
+    forecast = []
+    for entry in forecast_response:
+        forecast_component = AqiBaseComponent(
+            date=date.fromisoformat(entry["dateValid"]),
+            name=entry["parameterName"],
+            short_name=short_name(entry["parameterName"]),
+            category=entry["categoryName"],
+            category_code=entry["categoryNumber"],
+        )
+        forecast.append(forecast_component)
+    return forecast
+
+
+def fetch_all_aqi_data() -> AqiResult:
+    api_key = Config.AIRNOW_API_KEY
+    reporting_area = Config.REPORTING_AREA
+    if is_none_or_empty(api_key):
+        raise AppError(
+            "AIRNOW_API_KEY is not configured. Cannot fetch AQI data",
+            "missing_airnow_key",
+            500,
+        )
+
+    if is_none_or_empty(reporting_area):
+        raise AppError(
+            "REPORTING_AREA is not configured. Cannot fetch AQI data",
+            "missing_airnow_reportingarea",
+            500,
+        )
+
+    return AqiResult(
+        reporting_area=reporting_area,
+        current=fetch_current_aqi_data(api_key=api_key, reporting_area=reporting_area),
+        forecast=fetch_forecast_aqi_data(
+            api_key=api_key, reporting_area=reporting_area
+        ),
+    )

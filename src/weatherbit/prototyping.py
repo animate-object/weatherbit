@@ -2,7 +2,7 @@ from datetime import datetime
 
 from PIL import Image, ImageDraw, ImageFont
 
-from weatherbit.aqi import AqiResult
+from weatherbit.airnow_aqi import AqiResult
 
 Draw = ImageDraw.ImageDraw
 Img = Image.Image
