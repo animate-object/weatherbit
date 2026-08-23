@@ -1,17 +1,20 @@
+from collections.abc import Callable
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from flask import Flask, Request, Response, jsonify
+from flask import Flask, Request, Response, jsonify, request
 from flask_cors import CORS
 
 from weatherbit.airnow_aqi import fetch_all_aqi_data
 from weatherbit.cache import cache
 from weatherbit.config import Config
 from weatherbit.err import AppError
-from weatherbit.noaa_weather import fetch_all_weather_data
+from weatherbit.json_provider import DunderJSONProvider
+from weatherbit.noaa.noaa_weather import fetch_all_weather_data
 from weatherbit.prototyping import test_image
 
 app = Flask(__name__)
+app.json = DunderJSONProvider(app)
 CORS(app, origins=["http://localhost:5173"])
 cache.init_app(app)
 
@@ -46,21 +49,40 @@ def get_tz(request: Request) -> ZoneInfo:
         return ZoneInfo(Config.FALLBACK_TZ_NAME)
 
 
-def get_now(request: Request) -> ZoneInfo:
+def get_now(request: Request) -> datetime:
     return datetime.now(get_tz(request))
 
 
+def call_service[**P, T](
+    fn: Callable[P, T], *args: P.args, **kwargs: P.kwargs
+) -> T | dict:
+    op = getattr(fn, "__name__", repr(fn))
+    try:
+        return fn(*args, **kwargs)
+    except Exception as e:  # noqa: BLE001
+        return {
+            "message": "operation failed",
+            "exception": f"{type(e).__name__}: {e}",
+            "operation": op,
+        }
+
+
 @app.get("/")
-async def index():
+def index():
     return Response(
-        build_header() + test_image(fetch_all_aqi_data(), get_now()),
+        build_header() + test_image(fetch_all_aqi_data(), get_now(request)),
         content_type="application/octet-stream",
     )
 
 
 @app.get("/debug")
 def debug():
-    return jsonify({"aqi": fetch_all_aqi_data(), "weather": fetch_all_weather_data()})
+    return jsonify(
+        {
+            "aqi": call_service(fetch_all_aqi_data),
+            "weather": call_service(fetch_all_weather_data, get_now(request)),
+        }
+    )
 
 
 if __name__ == "__main__":
