@@ -1,17 +1,23 @@
 from dataclasses import dataclass, replace
 from datetime import datetime, tzinfo
 from enum import Enum
+from functools import total_ordering
+from typing import Callable
 
-from weatherbit.noaa.noaa_types import HazardSeries as NoaaHazardSeries
-from weatherbit.noaa.noaa_types import ScalarEntry, WeatherEntry, WeatherPhenomena, wall
+from weatherbit.noaa.noaa_types import ScalarEntry, WeatherEntry, wall
 from weatherbit.noaa.noaa_types import ScalarSeries as NoaaScalarSeries
 from weatherbit.noaa.noaa_types import WeatherSeries as NoaaWeatherSeries
+from weatherbit.units import DEFAULT_UNITS, Units, convert
 
 
+@total_ordering
 @dataclass
 class RankedPhenomenon:
     name: str
     rank: int
+
+    def __lt__(self, other: "RankedPhenomenon") -> bool:
+        return self.rank < other.rank
 
 
 class RankedWeatherPhenomena(Enum):
@@ -33,6 +39,7 @@ class RankedWeatherPhenomena(Enum):
     smoke = RankedPhenomenon(name="smoke", rank=23)
 
     dangerous_windchill = RankedPhenomenon("dangerous_windchill", rank=25)
+    squalls = RankedPhenomenon(name="squalls", rank=26)
 
     # --- wet (or weird) line ---
 
@@ -65,6 +72,10 @@ class RankedWeatherPhenomena(Enum):
     # unusual phenomena
     volcanic_ash = RankedPhenomenon(name="volcanic_ash", rank=60)
     water_spouts = RankedPhenomenon(name="water_spouts", rank=61)
+    funnel_cloud = RankedPhenomenon(name="funnel_cloud", rank=62)
+
+    def __lt__(self, other: "RankedWeatherPhenomena") -> bool:
+        return self.value < other.value
 
     def __json__(self):
         return self.name
@@ -86,14 +97,19 @@ def get_scalar_value(entry: ScalarEntry) -> float:
     return entry["value"]
 
 
-def strip_wmo_unit(unit: str) -> str:
-    return unit.split(":")[-1]
-
-
+@total_ordering
 @dataclass
 class SignificantWeather:
     valid_time: datetime | None
     weather: RankedWeatherPhenomena
+
+    def __lt__(self, other: "SignificantWeather") -> bool:
+        """Order by significance: higher rank wins, earlier valid_time breaks ties."""
+        if self.weather != other.weather:
+            return self.weather < other.weather
+        if self.valid_time is None or other.valid_time is None:
+            return other.valid_time is not None
+        return self.valid_time > other.valid_time
 
     def in_tz(self, tz: tzinfo) -> "SignificantWeather":
         if self.valid_time is None:
@@ -107,6 +123,10 @@ class SignificantWeather:
         }
 
     @classmethod
+    def no_weather(cls):
+        return cls(weather=RankedWeatherPhenomena.clear)
+
+    @classmethod
     def from_weather_entry(cls, entry: WeatherEntry) -> "SignificantWeather":
         valid_time = entry["interval"].start
         most_significant_condition = RankedWeatherPhenomena.clear
@@ -116,8 +136,7 @@ class SignificantWeather:
                 continue
 
             parsed = RankedWeatherPhenomena[condition["weather"]]
-            if parsed.value.rank > most_significant_condition.value.rank:
-                most_significant_condition = parsed
+            most_significant_condition = max(most_significant_condition, parsed)
 
         return cls(valid_time=valid_time, weather=most_significant_condition)
 
@@ -127,16 +146,42 @@ class SignificantWeather:
         if len(entries) == 0:
             return SignificantWeather(None, RankedWeatherPhenomena.clear)
 
-        most_significant = cls.from_weather_entry(entries[0])
+        return max(cls.from_weather_entry(entry) for entry in entries)
 
-        for entry in entries[1:]:
-            next = cls.from_weather_entry(entry)
-            if next.weather.value.rank > most_significant.weather.value.rank or (
-                next.weather.value.rank == most_significant.weather.value.rank
-                and next.valid_time < most_significant.valid_time
-            ):
-                most_significant = next
-        return most_significant
+
+@dataclass(frozen=True)
+class SynthesizedPhenomenon:
+    """A phenomenon NOAA does not report as ``weather``, derived from a scalar series.
+
+    ``series`` is the attribute name on :class:`SingleDayForecastSummary`; the
+    threshold is expressed in that series' NOAA unit (degC, percent, km/h).
+    """
+
+    series: str
+    weather: RankedWeatherPhenomena
+    is_significant: Callable[[float], bool]
+
+
+SYNTHESIZED_PHENOMENA = (
+    # cold enough that exposed skin is a real problem
+    SynthesizedPhenomenon(
+        series="wind_chill",
+        weather=RankedWeatherPhenomena.dangerous_windchill,
+        is_significant=lambda value: value <= -20.0,
+    ),
+    # more cloud than sky
+    SynthesizedPhenomenon(
+        series="sky_cover",
+        weather=RankedWeatherPhenomena.cloud_cover,
+        is_significant=lambda value: value > 50.0,
+    ),
+    # ~15 mph: blustery enough to want a jacket
+    SynthesizedPhenomenon(
+        series="wind_speed",
+        weather=RankedWeatherPhenomena.high_wind,
+        is_significant=lambda value: value >= 25.0,
+    ),
+)
 
 
 @dataclass
@@ -158,12 +203,15 @@ class SummaryValue:
         value: float,
         valid_time: datetime,
         unit: str | None = None,
+        units: Units = DEFAULT_UNITS,
         precision: int = 2,
     ) -> "SummaryValue":
+        converted, converted_unit = convert(value, unit or "none", units)
+
         return cls(
-            value=round(value, precision),
+            value=round(converted, precision),
             valid_time=valid_time,
-            unit=strip_wmo_unit(unit) if unit else "none",
+            unit=converted_unit,
         )
 
 
@@ -192,60 +240,79 @@ class SingleDayForecastSummary:
     sky_cover: NoaaScalarSeries
     weather: NoaaWeatherSeries
 
+    units: Units = DEFAULT_UNITS
+
     @property
     def noon(self) -> datetime:
         return wall(self.start.date(), 12, self.start.tzinfo)
 
-    @property
-    def most_significant_weather_am(self) -> SignificantWeather:
-        noon = self.noon
-        return SignificantWeather.from_weather_entries(
+    def _synthesize(
+        self, in_half: Callable[[datetime], bool]
+    ) -> list[SignificantWeather]:
+        """At most one entry per synthesized phenomenon: its earliest occurrence."""
+        synthesized = []
+
+        for phenomenon in SYNTHESIZED_PHENOMENA:
+            series: NoaaScalarSeries = getattr(self, phenomenon.series)
+            starts = [
+                entry["interval"].start
+                for entry in series["values"]
+                if entry["value"] is not None
+                and in_half(entry["interval"].start)
+                and phenomenon.is_significant(entry["value"])
+            ]
+            if starts:
+                synthesized.append(SignificantWeather(min(starts), phenomenon.weather))
+
+        return synthesized
+
+    def _most_significant_weather(
+        self, in_half: Callable[[datetime], bool]
+    ) -> SignificantWeather:
+        reported = SignificantWeather.from_weather_entries(
             [
                 entry
                 for entry in self.weather["values"]
-                if entry["interval"].start < noon
+                if in_half(entry["interval"].start)
             ]
-        ).in_tz(self.start.tzinfo)
+        )
+        return max([reported, *self._synthesize(in_half)]).in_tz(self.start.tzinfo)
+
+    @property
+    def most_significant_weather_am(self) -> SignificantWeather:
+        noon = self.noon
+        return self._most_significant_weather(lambda start: start < noon)
 
     @property
     def most_significant_weather_pm(self) -> SignificantWeather:
         noon = self.noon
-        return SignificantWeather.from_weather_entries(
-            [
-                entry
-                for entry in self.weather["values"]
-                if entry["interval"].start >= noon
-            ]
-        ).in_tz(self.start.tzinfo)
+        return self._most_significant_weather(lambda start: start >= noon)
 
     @property
     def most_significant_weather(self):
-        if (
-            self.most_significant_weather_am.weather.value.rank
-            > self.most_significant_weather_pm.weather.value.rank
-        ):
-            return self.most_significant_weather_am
-        return self.most_significant_weather_pm
+        return max(self.most_significant_weather_pm, self.most_significant_weather_am)
 
-    @property
-    def high(self) -> SummaryValue:
-        high = max(self.max_temperature["values"], key=get_scalar_value)
+    def _extreme(self, series: NoaaScalarSeries, pick: Callable) -> SummaryValue | None:
+        entries = [entry for entry in series["values"] if entry["value"] is not None]
+        if not entries:
+            return None
+
+        entry = pick(entries, key=get_scalar_value)
 
         return SummaryValue.rounded(
-            high["value"],
-            high["interval"].start.astimezone(self.start.tzinfo),
-            self.max_temperature["uom"],
+            entry["value"],
+            entry["interval"].start.astimezone(self.start.tzinfo),
+            series.get("uom"),
+            self.units,
         )
 
     @property
-    def low(self) -> SummaryValue:
-        low = min(self.min_temperature["values"], key=get_scalar_value)
+    def high(self) -> SummaryValue | None:
+        return self._extreme(self.max_temperature, max)
 
-        return SummaryValue.rounded(
-            low["value"],
-            low["interval"].start.astimezone(self.start.tzinfo),
-            self.min_temperature["uom"],
-        )
+    @property
+    def low(self) -> SummaryValue | None:
+        return self._extreme(self.min_temperature, min)
 
     def __json__(self) -> dict:
         dow = self.start.weekday()

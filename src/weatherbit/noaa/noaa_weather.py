@@ -1,11 +1,12 @@
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import cast
 
-import requests
-
 from weatherbit.cache import cache
 from weatherbit.config import Config
+from weatherbit.noaa.current_observation import CurrentObservation, current_observation
 from weatherbit.noaa.day_summary import SingleDayForecastSummary
+from weatherbit.noaa.noaa_client import NOAA_PROD_SERVER, fetch
 from weatherbit.noaa.noaa_types import (
     AstronomicalData,
     GridpointResponse,
@@ -14,18 +15,7 @@ from weatherbit.noaa.noaa_types import (
     require_aware,
     wall,
 )
-
-NOAA_PROD_SERVER = "https://api.weather.gov"
-
-
-def fetch(url: str) -> requests.Response:
-    return requests.get(
-        url,
-        headers={
-            "Accepts": "application/json",
-            "User-Agent": "Weatherbit IoT/1.0 (non-commercial;)",
-        },
-    )
+from weatherbit.units import DEFAULT_UNITS, Units
 
 
 @cache.cached(60 * 60 * 12, "noaa.points_for_lat_lng")
@@ -102,6 +92,7 @@ def slice_series[NoaaSeries](
 def build_weather_days_summary(
     gridpoint_forecast_response: GridpointResponse,
     now: datetime,
+    units: Units = DEFAULT_UNITS,
 ) -> list[SingleDayForecastSummary]:
     properties = gridpoint_forecast_response["properties"]
 
@@ -116,17 +107,35 @@ def build_weather_days_summary(
             wind_chill=slice_series(properties["windChill"], start, end),
             sky_cover=slice_series(properties["skyCover"], start, end),
             weather=slice_series(properties["weather"], start, end),
+            units=units,
         )
         for start, end in build_day_buckets(now)
     ]
 
 
-def fetch_all_weather_data(now: datetime):
-    grid_data, _astro_data = fetch_grid_data(Config.LAT, Config.LNG)
+@dataclass
+class WeatherData:
+    grid: NoaaGridData
+    astro: AstronomicalData
+    days: list[SingleDayForecastSummary]
+    current: CurrentObservation | None
+
+
+def fetch_all_weather_data(
+    now: datetime,
+    units: Units = DEFAULT_UNITS,
+    lat: float = Config.LAT,
+    lng: float = Config.LNG,
+):
+    grid_data, astro_data = fetch_grid_data(lat, lng)
     forecast_raw = fetch_gridpoint_raw_forecast(grid_data)
-    days_summary = build_weather_days_summary(forecast_raw, now)
+    days_summary = build_weather_days_summary(forecast_raw, now, units)
+    current = current_observation(grid_data, lat, lng, units)
+
     return {
         "grid_data": grid_data,
-        # "forecast_raw": forecast_raw,
+        "units": units,
         "days_summary": days_summary,
+        "astro_data": astro_data,
+        "current_observation": current,
     }

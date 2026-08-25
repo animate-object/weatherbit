@@ -11,7 +11,6 @@ _DURATION_RE = re.compile(
 
 
 def require_aware(dt: datetime, what: str) -> datetime:
-    """NOAA emits UTC and callers pass a US zone; naive means an upstream defect."""
     if dt.tzinfo is None or dt.utcoffset() is None:
         raise ValueError(f"{what} must be timezone-aware, got {dt!r}")
     return dt

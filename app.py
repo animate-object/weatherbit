@@ -12,6 +12,7 @@ from weatherbit.err import AppError
 from weatherbit.json_provider import DunderJSONProvider
 from weatherbit.noaa.noaa_weather import fetch_all_weather_data
 from weatherbit.prototyping import test_image
+from weatherbit.units import Units, parse_units
 
 app = Flask(__name__)
 app.json = DunderJSONProvider(app)
@@ -53,6 +54,10 @@ def get_now(request: Request) -> datetime:
     return datetime.now(get_tz(request))
 
 
+def get_units(request: Request) -> Units:
+    return parse_units(request.args.get("unit"))
+
+
 def call_service[**P, T](
     fn: Callable[P, T], *args: P.args, **kwargs: P.kwargs
 ) -> T | dict:
@@ -80,7 +85,11 @@ def debug():
     return jsonify(
         {
             "aqi": call_service(fetch_all_aqi_data),
-            "weather": call_service(fetch_all_weather_data, get_now(request)),
+            "weather": call_service(
+                fetch_all_weather_data,
+                get_now(request),
+                get_units(request),
+            ),
         }
     )
 
