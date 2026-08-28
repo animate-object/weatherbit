@@ -16,11 +16,11 @@ FORECAST_URL = "https://www.airnowapi.org/aq/forecast/current/"
 
 def short_name(api_name) -> str:
     if api_name == "OZONE":
-        return "O3"
+        return "OZ3"
     elif api_name == "PM2.5":
-        return "PM2.5"
+        return "P25"
     else:
-        return api_name
+        return "P10"
 
 
 def category_number_from_name(name) -> int:
@@ -39,6 +39,20 @@ def category_number_from_name(name) -> int:
     return -1
 
 
+def short_cat_for_category_code(code: int) -> str:
+    short_cat = {
+        1: "GOOD",
+        2: "MOD",
+        3: "UNH-SG",
+        4: "UNH",
+        5: "V-UNH",
+        6: "HAZARD",
+    }
+    if not code in short_cat:
+        return "UNKNOWN"
+    return short_cat[code]
+
+
 @dataclass(frozen=True)
 class AqiBaseComponent:
     date: str
@@ -46,6 +60,10 @@ class AqiBaseComponent:
     short_name: str
     category: str
     category_code: int
+
+    @property
+    def short_cat_name(self):
+        return short_cat_for_category_code(self.category_code)
 
 
 @dataclass(frozen=True)
@@ -60,7 +78,7 @@ class AqiResult:
     forecast: list[AqiBaseComponent]
 
     @property
-    def aqi(self) -> AqiComponent:
+    def primary(self) -> AqiComponent:
         return max(self.current, key=lambda c: c.aqi)
 
     @property
@@ -124,7 +142,47 @@ def fetch_forecast_aqi_data(
     return forecast
 
 
+def fake_aqi_result() -> AqiResult:
+    """Static stand-in for AqiResult, for prototyping when AirNow is patchy."""
+    today = date.today().isoformat()
+    return AqiResult(
+        reporting_area="FAKE",
+        current=[
+            AqiComponent(
+                date=today,
+                name="PM2.5",
+                short_name=short_name("PM2.5"),
+                category="Unhealthy for Sensitive Groups",
+                category_code=category_number_from_name(
+                    "Unhealthy for Sensitive Groups"
+                ),
+                aqi=101,
+            ),
+            AqiComponent(
+                date=today,
+                name="OZONE",
+                short_name=short_name("OZONE"),
+                category="Good",
+                category_code=category_number_from_name("Good"),
+                aqi=28,
+            ),
+        ],
+        forecast=[
+            AqiBaseComponent(
+                date=today,
+                name="PM2.5",
+                short_name=short_name("PM2.5"),
+                category="Moderate",
+                category_code=category_number_from_name("Moderate"),
+            ),
+        ],
+    )
+
+
 def fetch_all_aqi_data() -> AqiResult:
+    if Config.AIRNOW_USE_FAKE_DATA:
+        return fake_aqi_result()
+
     api_key = Config.AIRNOW_API_KEY
     reporting_area = Config.REPORTING_AREA
     if is_none_or_empty(api_key):

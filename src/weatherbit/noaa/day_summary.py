@@ -1,8 +1,8 @@
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, tzinfo
 from enum import Enum
 from functools import total_ordering
-from typing import Callable
 
 from weatherbit.noaa.noaa_types import ScalarEntry, WeatherEntry, wall
 from weatherbit.noaa.noaa_types import ScalarSeries as NoaaScalarSeries
@@ -15,64 +15,69 @@ from weatherbit.units import DEFAULT_UNITS, Units, convert
 class RankedPhenomenon:
     name: str
     rank: int
+    icon: str
 
     def __lt__(self, other: "RankedPhenomenon") -> bool:
         return self.rank < other.rank
 
 
 class RankedWeatherPhenomena(Enum):
-    clear = RankedPhenomenon(name="clear", rank=0)
+    clear = RankedPhenomenon(name="clear", rank=0, icon="day-sunny")
 
     # mundane
-    cloud_cover = RankedPhenomenon(name="cloud_cover", rank=10)
-    frost = RankedPhenomenon(name="frost", rank=12)
-    fog = RankedPhenomenon(name="fog", rank=11)
+    cloud_cover = RankedPhenomenon(name="cloud_cover", rank=10, icon="cloudy")
+    frost = RankedPhenomenon(name="frost", rank=12, icon="snowflake-cold")
+    fog = RankedPhenomenon(name="fog", rank=11, icon="fog")
 
     # dry phenomena
 
-    high_wind = RankedPhenomenon(name="high_wind", rank=24)
+    high_wind = RankedPhenomenon(name="high_wind", rank=24, icon="strong-wind")
 
-    blowing_dust = RankedPhenomenon(name="blowing_dust", rank=20)
-    blowing_sand = RankedPhenomenon(name="blowing_sand", rank=21)
+    blowing_dust = RankedPhenomenon(name="blowing_dust", rank=20, icon="dust")
+    blowing_sand = RankedPhenomenon(name="blowing_sand", rank=21, icon="sandstorm")
 
-    haze = RankedPhenomenon(name="haze", rank=22)
-    smoke = RankedPhenomenon(name="smoke", rank=23)
+    haze = RankedPhenomenon(name="haze", rank=22, icon="smog")
+    smoke = RankedPhenomenon(name="smoke", rank=23, icon="smoke")
 
-    dangerous_windchill = RankedPhenomenon("dangerous_windchill", rank=25)
-    squalls = RankedPhenomenon(name="squalls", rank=26)
+    dangerous_windchill = RankedPhenomenon(
+        "dangerous_windchill", rank=25, icon="snowflake-cold"
+    )
+    squalls = RankedPhenomenon(name="squalls", rank=26, icon="cloudy-gusts")
 
     # --- wet (or weird) line ---
 
     # plain old rain
-    drizzle = RankedPhenomenon(name="drizzle", rank=30)
-    rain_showers = RankedPhenomenon(name="rain_showers", rank=31)
-    rain = RankedPhenomenon(name="rain", rank=32)
+    drizzle = RankedPhenomenon(name="drizzle", rank=30, icon="sprinkle")
+    rain_showers = RankedPhenomenon(name="rain_showers", rank=31, icon="showers")
+    rain = RankedPhenomenon(name="rain", rank=32, icon="rain")
 
     # winter phenomena
-    blowing_snow = RankedPhenomenon(name="blowing_snow", rank=40)
+    blowing_snow = RankedPhenomenon(name="blowing_snow", rank=40, icon="snow-wind")
 
-    freezing_fog = RankedPhenomenon(name="freezing_fog", rank=41)
-    freezing_spray = RankedPhenomenon(name="freezing_spray", rank=42)
+    freezing_fog = RankedPhenomenon(name="freezing_fog", rank=41, icon="fog")
+    freezing_spray = RankedPhenomenon(name="freezing_spray", rank=42, icon="raindrops")
 
-    ice_fog = RankedPhenomenon(name="ice_fog", rank=43)
-    ice_crystals = RankedPhenomenon(name="ice_crystals", rank=44)
+    ice_fog = RankedPhenomenon(name="ice_fog", rank=43, icon="fog")
+    ice_crystals = RankedPhenomenon(name="ice_crystals", rank=44, icon="snowflake-cold")
 
-    freezing_drizzle = RankedPhenomenon(name="freezing_drizzle", rank=45)
-    freezing_rain = RankedPhenomenon(name="freezing_rain", rank=46)
+    freezing_drizzle = RankedPhenomenon(
+        name="freezing_drizzle", rank=45, icon="rain-mix"
+    )
+    freezing_rain = RankedPhenomenon(name="freezing_rain", rank=46, icon="rain-mix")
 
-    sleet = RankedPhenomenon(name="sleet", rank=47)
+    sleet = RankedPhenomenon(name="sleet", rank=47, icon="sleet")
 
-    snow_showers = RankedPhenomenon(name="snow_showers", rank=48)
-    snow = RankedPhenomenon(name="snow", rank=49)
+    snow_showers = RankedPhenomenon(name="snow_showers", rank=48, icon="snow")
+    snow = RankedPhenomenon(name="snow", rank=49, icon="snow")
 
     # severe weather
-    hail = RankedPhenomenon(name="hail", rank=50)
-    thunderstorms = RankedPhenomenon(name="thunderstorms", rank=51)
+    hail = RankedPhenomenon(name="hail", rank=50, icon="hail")
+    thunderstorms = RankedPhenomenon(name="thunderstorms", rank=51, icon="thunderstorm")
 
     # unusual phenomena
-    volcanic_ash = RankedPhenomenon(name="volcanic_ash", rank=60)
-    water_spouts = RankedPhenomenon(name="water_spouts", rank=61)
-    funnel_cloud = RankedPhenomenon(name="funnel_cloud", rank=62)
+    volcanic_ash = RankedPhenomenon(name="volcanic_ash", rank=60, icon="volcano")
+    water_spouts = RankedPhenomenon(name="water_spouts", rank=61, icon="tornado")
+    funnel_cloud = RankedPhenomenon(name="funnel_cloud", rank=62, icon="tornado")
 
     def __lt__(self, other: "RankedWeatherPhenomena") -> bool:
         return self.value < other.value
@@ -196,6 +201,14 @@ class SummaryValue:
             "unit": self.unit,
             "valid_time": self.valid_time.isoformat(),
         }
+
+    @property
+    def friendly_unit(self):
+        if self.unit == "degC":
+            return "C"
+        if self.unit == "degF":
+            return "F"
+        return self.unit
 
     @classmethod
     def rounded(

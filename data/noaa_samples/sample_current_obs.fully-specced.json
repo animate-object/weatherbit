@@ -1,0 +1,196 @@
+{
+  "@context": [
+    "string"
+  ],
+  "id": "https://example.com/",
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      0,
+      0
+    ],
+    "bbox": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "properties": {
+    "@context": [
+      "string"
+    ],
+    "geometry": "string",
+    "@id": "https://example.com/",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "^Tdg)r^ut7S,D|C)pU4Jiz[%lCM7 ofAe^-ZYa=FN?{D8jq]Zv.ggsk`[Q[iCc5*)t|S24wjqpcc$v.Nz^`[(gz>p>{#Gh/i&",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "station": "https://example.com/",
+    "stationId": "string",
+    "stationName": "string",
+    "timestamp": "2026-08-23T04:15:37.457Z",
+    "rawMessage": "string",
+    "textDescription": "string",
+    "presentWeather": [
+      {
+        "intensity": "light",
+        "modifier": "patches",
+        "weather": "fog_mist",
+        "rawString": "string",
+        "inVicinity": true,
+        "additionalProp1": {}
+      }
+    ],
+    "temperature": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "A fR 3mU5yR#n",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "dewpoint": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "kT)W",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "windDirection": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "_?%m%\"D/DmAPCv\\6?K:X*s-_goAoGpJdDEUp5?$apa#U",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "windSpeed": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "wmoUnit:eJeI8Fb9YqG\"a(w+)7bo)2}<!>#1pSL}GvD;Y/HHvwo;Q=%A6_Z<dy|W>\\<cV\",hT:?M/h-$DhR`PF",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "windGust": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "&7\\w;Iu)n-qEBr^;>i707;!DA[M",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "barometricPressure": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "wmoUnit:F]T+Y#[=IydJZks~'B|;zyV8=(wVBY1;dwCjz\"PoiJbFDU!Q(jt.5I7NWB{qQLNF!C.cyV{",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "seaLevelPressure": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "wmo:#JHCn*r7(F)tdK:8X#o21[vg]ij2sF)Sq'6ra5qX:]sk`8X2O",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "visibility": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "wmo:H 5?@ySA\\8D^v$^S]&`WS6;3*TTx'gX%vl^_vPE2ZT%/Xz8ZP`OX'QH:,KVI2j<81",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "maxTemperatureLast24Hours": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "uc:jNAyG)rt_5xzDpBE",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "minTemperatureLast24Hours": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "uc:m,a\"qT\"O.wY!tZU9cpA/UxS[Y.x2%ceTk,i:)+#Z%r:ScB>Jv",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "precipitationLastHour": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "wmoUnit:iSf`zq>MK^'xJOX=y`4_P3M*375kTQ6?b!|FG<n5/0dmQ",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "precipitationLast3Hours": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "nwsUnit:h^y''(gz<.8$F",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "precipitationLast6Hours": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "nwsUnit:",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "relativeHumidity": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "Jj#z=ACuD|z}.ONs'I qV#K)a~k_bBAA3bey.WQ/O]",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "windChill": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "hfPF",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "heatIndex": {
+      "value": 0,
+      "maxValue": 0,
+      "minValue": 0,
+      "unitCode": "nTiefl]Z8[kZK+8P",
+      "qualityControl": "Z",
+      "additionalProp1": {}
+    },
+    "cloudLayers": [
+      {
+        "base": {
+          "value": 0,
+          "maxValue": 0,
+          "minValue": 0,
+          "unitCode": "[oEC.=wD<R~x2*HXuFJ[\\r&y7'CM]\\U=S?RTyAAhrzb9kF_X%cPs-I;\"jZw_x`#Ebsj\"(5]NfmK+YijE",
+          "qualityControl": "Z",
+          "additionalProp1": {}
+        },
+        "amount": "OVC",
+        "additionalProp1": {}
+      }
+    ],
+    "additionalProp1": {}
+  },
+  "additionalProp1": {}
+}

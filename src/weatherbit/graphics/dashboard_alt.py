@@ -1,0 +1,158 @@
+"""Prototype dashboard layout: a thin date/sunrise/sunset header band above the
+same 3x3 grid as ``dashboard.py``, with the astro cell left blank for now."""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from weatherbit.airnow_aqi import AqiResult
+from weatherbit.graphics.dashboard import (
+    fill_current_aqi,
+    fill_current_temp,
+    fill_current_weather,
+    fill_today_high_low,
+    fill_today_weather,
+    fill_tomorrow_high_low,
+    fill_tomorrow_weather,
+)
+from weatherbit.graphics.fonts import Text
+from weatherbit.graphics.screen import (
+    INK,
+    PAPER,
+    Draw,
+    draw_text_rows,
+    guarded,
+    init_img,
+)
+from weatherbit.graphics.types import HAlign, Point, Region, VAlign
+from weatherbit.noaa.noaa_weather import WeatherResult
+
+MAX = Point.from_coords([200, 200])
+
+HEADER_HEIGHT = 26
+DIVIDER_WIDTH = 2
+
+
+@dataclass
+class DashboardAltRegions:
+    header: Region
+    top_left: Region
+    top_center: Region
+    top_right: Region
+    mid_left: Region
+    mid_center: Region
+    mid_right: Region
+    bottom_left: Region
+    bottom_center: Region
+    bottom_right: Region
+
+
+def build_regions_alt(draw: Draw) -> DashboardAltRegions:
+    canvas = Region.from_size(MAX.as_coords())
+    header, grid = canvas.split_rows([HEADER_HEIGHT, canvas.height - HEADER_HEIGHT])
+    rows = grid.split_rows(3)
+
+    dividers = [header.bottom - 1, *(row.bottom - 1 for row in rows[:-1])]
+    for y in dividers:
+        draw.line([(canvas.left, y), (canvas.right - 1, y)], INK, width=DIVIDER_WIDTH)
+
+    cells = [row.split_columns(3) for row in rows]
+    return DashboardAltRegions(
+        header=header,
+        top_left=cells[0][0],
+        top_center=cells[0][1],
+        top_right=cells[0][2],
+        mid_left=cells[1][0],
+        mid_center=cells[1][1],
+        mid_right=cells[1][2],
+        bottom_left=cells[2][0],
+        bottom_center=cells[2][1],
+        bottom_right=cells[2][2],
+    )
+
+
+def fill_header(region: Region, draw: Draw, weather: WeatherResult) -> None:
+    draw.rectangle(region.as_draw_box(), fill=INK)
+
+    astro = weather.astro
+    items = [
+        astro.sunrise.strftime("%-m/%-d"),
+        astro.sunrise.strftime("%H:%M"),
+        astro.sunset.strftime("%H:%M"),
+    ]
+    boxes = [Region.measure_text(draw, text, Text.SM) for text in items]
+    placed = region.stack_columns(
+        [box.dimensions for box in boxes], gap=20, h=HAlign.CENTER, v=VAlign.MIDDLE
+    )
+    for text, box, cell in zip(items, boxes, placed):
+        draw.text((cell.anchor - box.top_left).as_coords(), text, PAPER, Text.SM)
+
+
+def fill_blank(region: Region, draw: Draw) -> None:
+    pass
+
+
+def fill_now(region: Region, draw: Draw, weather: WeatherResult) -> None:
+    """Military-time clock, drawn with inverted (ink-filled) colors."""
+    draw.rectangle(region.as_draw_box(), fill=INK)
+
+    tz = weather.astro.sunrise.tzinfo
+    text = datetime.now(tz).strftime("%H:%M")
+    box = Region.measure_text(draw, text, Text.SM)
+    placed = region.stack_rows([box.dimensions], 0, HAlign.CENTER, VAlign.MIDDLE)[0]
+    draw.text((placed.anchor - box.top_left).as_coords(), text, PAPER, Text.SM)
+
+
+def fill_forecast_aqi(region: Region, draw: Draw, aqi: AqiResult) -> None:
+    primary = aqi.forecast_aqi
+    cat_name = primary.short_cat_name
+    font_size = Text.SM if len(cat_name) > 4 else Text.MD
+    draw_text_rows(draw, region, [[cat_name, font_size]])
+
+
+def aqi_forecast_is_for_today(aqi: AqiResult, weather: WeatherResult) -> bool:
+    """AirNow forecasts are dated; place them in the row matching that date.
+
+    Falls back to "tomorrow" when there's no forecast to check, matching the
+    prior fixed layout.
+    """
+    forecast = aqi.forecast_aqi
+    if forecast is None:
+        return False
+
+    # ``forecast.date`` may be a ``date`` or an isoformat ``str`` depending on
+    # the source (see ``AqiBaseComponent``), so compare as strings.
+    return str(forecast.date) == str(weather.days[0].start.date())
+
+
+def draw_dashboard_alt(aqi: AqiResult, weather: WeatherResult) -> bytes:
+    img, draw = init_img((200, 200))
+
+    regions = build_regions_alt(draw)
+
+    guarded("header", regions.header, draw, fill_header, weather)
+    # row 1 - current conditions
+    guarded("current_aqi", regions.top_left, draw, fill_current_aqi, aqi)
+    guarded("current_temp", regions.top_center, draw, fill_current_temp, weather)
+    guarded("current_weather", regions.top_right, draw, fill_current_weather, weather)
+    # row 2/3 left cells: the AQI forecast goes in whichever row its valid date
+    # actually falls on, and "now" fills the other one.
+    aqi_today = aqi_forecast_is_for_today(aqi, weather)
+    aqi_cell = regions.mid_left if aqi_today else regions.bottom_left
+    now_cell = regions.bottom_left if aqi_today else regions.mid_left
+    guarded("forecast_aqi", aqi_cell, draw, fill_forecast_aqi, aqi)
+    guarded("now", now_cell, draw, fill_now, weather)
+
+    guarded("today_high_low", regions.mid_center, draw, fill_today_high_low, weather)
+    guarded("today_weather", regions.mid_right, draw, fill_today_weather, weather)
+    guarded(
+        "tomorrow_high_low",
+        regions.bottom_center,
+        draw,
+        fill_tomorrow_high_low,
+        weather,
+    )
+    guarded(
+        "tomorrow_weather", regions.bottom_right, draw, fill_tomorrow_weather, weather
+    )
+
+    return img.tobytes()

@@ -12,10 +12,11 @@
   --text-dim: #7a7770;
   --text-label: #9a9689;
 
-  --accent: #e8862c;
-  --accent-dim: #6b4620;
+  --accent: #3ecf3e;
+  --accent-dim: #1d4d1d;
+  --accent-ink: #04220a;
 
-  --ok: #6bcB6b;
+  --ok: #3ecf3e;
   --error: #e05a4e;
   --busy: #e8b52c;
 
@@ -41,9 +42,9 @@ body {
 .layout {
   min-height: 100svh;
   display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 12px;
-  padding: 12px;
+  grid-template-columns: 65% 35%;
+  gap: 10px;
+  padding: 10px;
   background:
     repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 4px),
     radial-gradient(ellipse at top, var(--housing-hi), var(--housing-lo) 75%);
@@ -51,6 +52,9 @@ body {
 
 @media (max-width: 800px) {
   .layout {
+    grid-template-columns: 1fr;
+  }
+  .layout__sidebar {
     grid-template-columns: 1fr;
   }
 }
@@ -72,7 +76,7 @@ body {
   padding: 36px;
   background: linear-gradient(155deg, var(--housing-hi), var(--housing) 40%, var(--housing-lo));
   border: 1px solid var(--seam);
-  border-radius: 22px;
+  border-radius: 0;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     inset 0 -2px 6px rgba(0, 0, 0, 0.5),
@@ -101,7 +105,7 @@ body {
 
 .device__bezel {
   padding: 20px;
-  border-radius: 10px;
+  border-radius: 0;
   background: linear-gradient(155deg, #0f0f0f, #050505);
   border: 1px solid #000;
   box-shadow:
@@ -112,7 +116,7 @@ body {
 .device__screen {
   position: relative;
   background: #dfdbce;
-  border-radius: 2px;
+  border-radius: 0;
   overflow: hidden;
   box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.35);
 }
@@ -141,7 +145,15 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.09), transparent 40%);
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.05) 0px,
+      rgba(0, 0, 0, 0.05) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.09), transparent 40%);
 }
 
 .device__plate {
@@ -166,35 +178,66 @@ body {
 /* ---------- right column: panels ---------- */
 
 .layout__sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-content: start;
   min-height: 0;
   overflow-y: auto;
 }
 
+.layout__sidebar-full {
+  grid-column: 1 / -1;
+}
+
 .panel {
+  position: relative;
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  padding: 16px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  border-radius: 0;
+  padding: 12px 14px 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.03),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.25),
+    0 1px 0 rgba(255, 255, 255, 0.02);
+}
+
+/* screw heads: a small hardware tell in every panel's top corners */
+.panel::before,
+.panel::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #6a6a6a, #131313 75%);
+  box-shadow:
+    inset 0 0 1px rgba(0, 0, 0, 0.9),
+    0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+.panel::before {
+  left: 7px;
+}
+.panel::after {
+  right: 7px;
 }
 
 .panel__title {
-  margin: 0 0 12px;
+  margin: 0 0 8px;
   font-size: 11px;
   letter-spacing: 2px;
   text-transform: uppercase;
   color: var(--text-label);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
   border-bottom: 1px solid var(--panel-border);
-  padding-bottom: 8px;
+  padding-bottom: 6px;
 }
 
 .readout {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .readout__row {
@@ -235,10 +278,10 @@ body {
 }
 
 .error-box {
-  margin-top: 12px;
-  padding: 10px;
+  margin-top: 8px;
+  padding: 8px;
   border: 1px solid var(--error);
-  border-radius: 4px;
+  border-radius: 0;
   background: rgba(224, 90, 78, 0.1);
   color: var(--error);
   font-size: 12px;
@@ -246,13 +289,13 @@ body {
 }
 
 .refresh-btn {
-  margin-top: 16px;
+  margin-top: 10px;
   width: 100%;
-  padding: 10px;
-  background: linear-gradient(180deg, var(--accent), #c56a1a);
+  padding: 8px;
+  background: linear-gradient(180deg, var(--accent), #1f8a1f);
   border: 1px solid var(--accent-dim);
-  border-radius: 6px;
-  color: #1a1206;
+  border-radius: 0;
+  color: var(--accent-ink);
   font-family: var(--mono);
   font-weight: 700;
   font-size: 12px;
@@ -275,4 +318,138 @@ body {
 .refresh-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* ---------- physical calibration ---------- */
+
+.calib__hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+
+/* Deliberately not clamped: shrinking the card to fit would falsify the
+   measurement, so let a narrow sidebar scroll instead. */
+.calib__strip {
+  overflow-x: auto;
+}
+
+.calib__card {
+  border: 1px dashed var(--accent);
+  border-radius: 0;
+  background: rgba(232, 134, 44, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--text-label);
+}
+
+.calib__slider {
+  width: 100%;
+  margin: 12px 0;
+  accent-color: var(--accent);
+}
+
+.calib__pixel-perfect {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-label);
+  cursor: pointer;
+}
+
+.calib__pixel-perfect input {
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+
+.calib__pixel-perfect-hint {
+  display: block;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.calib__scale-group {
+  display: flex;
+  gap: 6px;
+  padding: 8px 0 0 24px;
+}
+
+.calib__scale-btn {
+  flex: 1;
+  padding: 4px 0;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  background: none;
+  border: 1px solid var(--panel-border);
+  border-radius: 0;
+  color: var(--text-label);
+  cursor: pointer;
+}
+
+.calib__scale-btn[data-active="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(232, 134, 44, 0.08);
+}
+
+.refresh-btn--ghost {
+  background: none;
+  border: 1px solid var(--panel-border);
+  color: var(--text-label);
+}
+
+.panel__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.panel__title--flush {
+  flex: 1;
+  margin: 0;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.panel__summary {
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.panel__chevron {
+  font-size: 10px;
+  color: var(--text-dim);
+  transition: transform 120ms ease;
+}
+
+.panel__chevron[data-collapsed="true"] {
+  transform: rotate(-90deg);
+}
+
+.panel__body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--panel-border);
+}
+
+.readout__value--compact {
+  font-size: 11px;
+}
+
+.controls__screen-row {
+  padding-top: 8px;
 }

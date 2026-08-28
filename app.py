@@ -9,9 +9,9 @@ from weatherbit.airnow_aqi import fetch_all_aqi_data
 from weatherbit.cache import cache
 from weatherbit.config import Config
 from weatherbit.err import AppError
+from weatherbit.graphics.registry import DEFAULT_SCREEN, SCREENS
 from weatherbit.json_provider import DunderJSONProvider
 from weatherbit.noaa.noaa_weather import fetch_all_weather_data
-from weatherbit.prototyping import test_image
 from weatherbit.units import Units, parse_units
 
 app = Flask(__name__)
@@ -72,10 +72,23 @@ def call_service[**P, T](
         }
 
 
+@app.get("/screens")
+def screens():
+    return jsonify([{"id": s.id, "label": s.label} for s in SCREENS.values()])
+
+
 @app.get("/")
 def index():
+    screen_id = request.args.get("screen", DEFAULT_SCREEN)
+    screen = SCREENS.get(screen_id)
+    if screen is None:
+        return jsonify({"message": f"unknown screen: {screen_id}"}), 404
+
+    aqi = fetch_all_aqi_data()
+    weather = fetch_all_weather_data(get_now(request), get_units(request))
+
     return Response(
-        build_header() + test_image(fetch_all_aqi_data(), get_now(request)),
+        build_header() + screen.draw(aqi, weather),
         content_type="application/octet-stream",
     )
 

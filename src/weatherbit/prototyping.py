@@ -22,7 +22,7 @@ LINE_WIDTH = 2
 
 
 class Font:
-    SM = ImageFont.load_default(10)
+    SM = ImageFont.load_default(12)
     MD = ImageFont.load_default(18)
     LG = ImageFont.load_default(36)
 

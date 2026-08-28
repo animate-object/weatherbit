@@ -1,8 +1,9 @@
 {
-  "endpoint": "http://127.0.0.1:5001/",
+  "endpoint": "http://127.0.0.1:5001/?unit=us",
   "display": {
     "width": 200,
     "height": 200,
-    "scale": 1
+    "scale": "actual",
+    "sizeMm": { "width": 27.6, "height": 27.6 }
   }
 }
