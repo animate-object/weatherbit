@@ -1,7 +1,7 @@
 # sample data
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 import requests
 
@@ -75,7 +75,8 @@ class AqiComponent(AqiBaseComponent):
 class AqiResult:
     reporting_area: str
     current: list[AqiComponent]
-    forecast: list[AqiBaseComponent]
+    forecast_today: AqiBaseComponent | None
+    forecast_tomorrow: AqiBaseComponent | None
     ok: bool = True
 
     @property
@@ -86,18 +87,17 @@ class AqiResult:
     def primary(self) -> AqiComponent:
         return max(self.current, key=lambda c: c.aqi)
 
-    @property
-    def forecast_aqi(self) -> AqiBaseComponent | None:
-        if len(self.forecast) < 1:
-            return None
-
-        return max(self.forecast, key=lambda c: c.category_code)
-
     @staticmethod
     def err(reporting_area: str = "") -> "AqiResult":
         """Placeholder result for when AQI data couldn't be fetched; cells
         rendering it should show an error state rather than fake data."""
-        return AqiResult(reporting_area=reporting_area, current=[], forecast=[], ok=False)
+        return AqiResult(
+            reporting_area=reporting_area,
+            current=[],
+            forecast_today=None,
+            forecast_tomorrow=None,
+            ok=False,
+        )
 
 
 def fetch(url: str, api_key: str, reporting_area: str):
@@ -133,29 +133,48 @@ def fetch_current_aqi_data(api_key: str, reporting_area: str) -> list[AqiCompone
     return observations
 
 
+def _worst_category(entries: list[AqiBaseComponent]) -> AqiBaseComponent | None:
+    """The definition of "the" AQI: whichever pollutant reads worst wins."""
+    if not entries:
+        return None
+    return max(entries, key=lambda c: c.category_code)
+
+
 @cache.cached(timeout=3600, key_prefix="aqi_forecast")
 def fetch_forecast_aqi_data(
     api_key: str, reporting_area: str
-) -> list[AqiBaseComponent]:
+) -> tuple[AqiBaseComponent | None, AqiBaseComponent | None]:
+    """AirNow forecasts at most one day out: (today, tomorrow), either possibly None."""
     forecast_response = fetch(
         FORECAST_URL, api_key=api_key, reporting_area=reporting_area
     )
-    forecast = []
-    for entry in forecast_response:
-        forecast_component = AqiBaseComponent(
+    forecast = [
+        AqiBaseComponent(
             date=date.fromisoformat(entry["dateValid"]),
             name=entry["parameterName"],
             short_name=short_name(entry["parameterName"]),
             category=entry["categoryName"],
             category_code=entry["categoryNumber"],
         )
-        forecast.append(forecast_component)
-    return forecast
+        for entry in forecast_response
+    ]
+
+    dates = sorted({component.date for component in forecast})
+    forecast_today = (
+        _worst_category([c for c in forecast if c.date == dates[0]]) if dates else None
+    )
+    forecast_tomorrow = (
+        _worst_category([c for c in forecast if c.date == dates[1]])
+        if len(dates) > 1
+        else None
+    )
+    return forecast_today, forecast_tomorrow
 
 
 def fake_aqi_result() -> AqiResult:
     """Static stand-in for AqiResult, for prototyping when AirNow is patchy."""
     today = date.today().isoformat()
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
     return AqiResult(
         reporting_area="FAKE",
         current=[
@@ -178,15 +197,20 @@ def fake_aqi_result() -> AqiResult:
                 aqi=28,
             ),
         ],
-        forecast=[
-            AqiBaseComponent(
-                date=today,
-                name="PM2.5",
-                short_name=short_name("PM2.5"),
-                category="Moderate",
-                category_code=category_number_from_name("Moderate"),
-            ),
-        ],
+        forecast_today=AqiBaseComponent(
+            date=today,
+            name="PM2.5",
+            short_name=short_name("PM2.5"),
+            category="Moderate",
+            category_code=category_number_from_name("Moderate"),
+        ),
+        forecast_tomorrow=AqiBaseComponent(
+            date=tomorrow,
+            name="OZONE",
+            short_name=short_name("OZONE"),
+            category="Unhealthy for Sensitive Groups",
+            category_code=category_number_from_name("Unhealthy for Sensitive Groups"),
+        ),
     )
 
 
@@ -210,10 +234,12 @@ def fetch_all_aqi_data() -> AqiResult:
             500,
         )
 
+    forecast_today, forecast_tomorrow = fetch_forecast_aqi_data(
+        api_key=api_key, reporting_area=reporting_area
+    )
     return AqiResult(
         reporting_area=reporting_area,
         current=fetch_current_aqi_data(api_key=api_key, reporting_area=reporting_area),
-        forecast=fetch_forecast_aqi_data(
-            api_key=api_key, reporting_area=reporting_area
-        ),
+        forecast_today=forecast_today,
+        forecast_tomorrow=forecast_tomorrow,
     )

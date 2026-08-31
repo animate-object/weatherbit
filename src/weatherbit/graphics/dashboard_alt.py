@@ -4,7 +4,7 @@ with the astro cell left blank for now."""
 from dataclasses import dataclass
 from datetime import datetime, tzinfo
 
-from weatherbit.airnow_aqi import AqiResult
+from weatherbit.airnow_aqi import AqiBaseComponent, AqiResult
 from weatherbit.astral_data import AstralResult
 from weatherbit.graphics.fonts import Text
 from weatherbit.graphics.screen import (
@@ -18,6 +18,7 @@ from weatherbit.graphics.screen import (
 from weatherbit.graphics.types import HAlign, Point, Region, VAlign
 from weatherbit.graphics.weather import Weather, glyph_for_weather
 from weatherbit.noaa.day_summary import SingleDayForecastSummary
+from weatherbit.noaa.noaa_types import wall
 from weatherbit.noaa.noaa_weather import WeatherResult
 
 MAX = Point.from_coords([200, 200])
@@ -183,24 +184,34 @@ def fill_now(region: Region, draw: Draw, tz: tzinfo) -> None:
     draw.text((placed.anchor - box.top_left).as_coords(), text, PAPER, Text.SM)
 
 
-def fill_forecast_aqi(region: Region, draw: Draw, aqi: AqiResult) -> None:
-    primary = aqi.forecast_aqi
-    if aqi.is_err or primary is None:
+def fill_forecast_aqi(
+    region: Region, draw: Draw, forecast: AqiBaseComponent | None
+) -> None:
+    if forecast is None:
         raise ValueError("AQI forecast unavailable")
 
-    cat_name = primary.short_cat_name
+    cat_name = forecast.short_cat_name
     font_size = Text.SM if len(cat_name) > 4 else Text.MD
     draw_text_rows(draw, region, [[cat_name, font_size]])
 
 
-def aqi_forecast_is_for_today(aqi: AqiResult, weather: WeatherResult) -> bool:
-    forecast = aqi.forecast_aqi
-    if forecast is None:
-        return False
+def pick_aqi_forecast(
+    aqi: AqiResult, tz: tzinfo
+) -> tuple[AqiBaseComponent | None, bool]:
+    """Before noon, today's forecast is still ahead of us and worth showing.
 
-    # ``forecast.date`` may be a ``date`` or an isoformat ``str`` depending on
-    # the source (see ``AqiBaseComponent``), so compare as strings.
-    return str(forecast.date) == str(weather.days[0].start.date())
+    After noon, current conditions have likely caught up to today's forecast,
+    so tomorrow's becomes the more interesting one -- falling back to today's
+    if tomorrow's isn't published yet. Returns the chosen forecast and whether
+    it belongs in the "today" row.
+    """
+    now = datetime.now(tz)
+    noon = wall(now.date(), 12, tz)
+
+    if now >= noon and aqi.forecast_tomorrow is not None:
+        return aqi.forecast_tomorrow, False
+
+    return aqi.forecast_today, True
 
 
 def draw_dashboard_alt(
@@ -224,10 +235,10 @@ def draw_dashboard_alt(
     )
     # row 2/3 left cells: the AQI forecast goes in whichever row its valid date
     # actually falls on, and "now" fills the other one.
-    aqi_today = aqi_forecast_is_for_today(aqi, weather)
+    forecast, aqi_today = pick_aqi_forecast(aqi, tz)
     aqi_cell = regions.mid_left if aqi_today else regions.bottom_left
     now_cell = regions.bottom_left if aqi_today else regions.mid_left
-    guarded("forecast_aqi", aqi_cell, draw, fill_forecast_aqi, aqi)
+    guarded("forecast_aqi", aqi_cell, draw, fill_forecast_aqi, forecast)
     guarded("now", now_cell, draw, fill_now, tz)
 
     guarded("today_high_low", regions.mid_center, draw, fill_today_high_low, weather)
