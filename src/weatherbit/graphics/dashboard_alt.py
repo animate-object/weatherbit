@@ -97,10 +97,9 @@ def fill_current_weather(
         return
 
     significant = weather.current.significant_weather
-    glyph = glyph_for_weather(
-        significant.weather.value,
-        weather.current.observed_at > astral.today.sunset,
-    )
+    observed_at = weather.current.observed_at
+    is_daytime = astral.today.sunrise <= observed_at <= astral.today.sunset
+    glyph = glyph_for_weather(significant.weather.value, is_daytime)
     draw_text_rows(draw, region, [[glyph, Weather.LG]])
 
 
