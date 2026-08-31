@@ -87,10 +87,6 @@ def fill_header(region: Region, draw: Draw, weather: WeatherResult) -> None:
         draw.text((cell.anchor - box.top_left).as_coords(), text, PAPER, Text.SM)
 
 
-def fill_blank(region: Region, draw: Draw) -> None:
-    pass
-
-
 def fill_now(region: Region, draw: Draw, weather: WeatherResult) -> None:
     """Military-time clock, drawn with inverted (ink-filled) colors."""
     draw.rectangle(region.as_draw_box(), fill=INK)

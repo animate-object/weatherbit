@@ -85,7 +85,10 @@ def fill_current_weather(region: Region, draw: Draw, weather: WeatherResult):
         return
 
     significant = weather.current.significant_weather
-    glyph = glyph_for_weather(significant.weather.value, weather.current.observed_at)
+    glyph = glyph_for_weather(
+        significant.weather.value,
+        weather.current.observed_at > weather.astro.sunset,
+    )
     draw_text_rows(draw, region, [[glyph, Weather.LG]])
 
 
@@ -161,8 +164,8 @@ def fill_am_pm_weather(
 ) -> None:
     am = day.most_significant_weather_am
     pm = day.most_significant_weather_pm
-    am_glyph = glyph_for_weather(am.weather.value, _approx_tod(day, AM_APPROX_HOUR))
-    pm_glyph = glyph_for_weather(pm.weather.value, _approx_tod(day, PM_APPROX_HOUR))
+    am_glyph = glyph_for_weather(am.weather.value, True)
+    pm_glyph = glyph_for_weather(pm.weather.value, False)
     draw_text_rows(
         draw,
         region,

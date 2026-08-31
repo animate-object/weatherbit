@@ -32,8 +32,12 @@ def is_daytime(now: datetime) -> bool:
     return DAYTIME_START <= now.time() < DAYTIME_END
 
 
-def glyph_for_weather(phenomenon: RankedPhenomenon, now: datetime) -> str:
+def glyph_for_now(phenomenon: RankedPhenomenon, now: datetime) -> str:
     """Like ``Weather.glyph``, but picks the day/night variant for ``clear``."""
+    return glyph_for_weather(phenomenon, is_daytime(now))
+
+
+def glyph_for_weather(phenomenon: RankedPhenomenon, is_am: bool):
     if phenomenon.name == "clear":
-        return Weather.glyph("day-sunny" if is_daytime(now) else "night-clear")
+        return Weather.glyph("day-sunny" if is_am else "night-clear")
     return Weather.glyph(phenomenon.icon)
