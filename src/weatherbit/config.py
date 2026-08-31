@@ -10,4 +10,4 @@ class Config:
     NOAA_USE_FAKE_DATA = environ.get("NOAA_USE_FAKE_DATA", "").lower() == "true"
 
     LAT = round(float(environ.get("LAT", "39")), 4)
-    LNG = round(float(environ.get("LNG", "104")), 4)
+    LNG = round(float(environ.get("LNG", "-104")), 4)

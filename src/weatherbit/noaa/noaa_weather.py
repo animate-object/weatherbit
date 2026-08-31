@@ -13,7 +13,6 @@ from weatherbit.noaa.day_summary import SingleDayForecastSummary, SummaryValue
 from weatherbit.noaa.noaa_client import NOAA_PROD_SERVER, fetch
 from weatherbit.noaa.noaa_stations import ObservationStation
 from weatherbit.noaa.noaa_types import (
-    AstronomicalData,
     GridpointResponse,
     Interval,
     NoaaGridData,
@@ -24,7 +23,7 @@ from weatherbit.units import DEFAULT_UNITS, Units
 
 
 @cache.cached(60 * 60 * 12, "noaa.points_for_lat_lng")
-def fetch_grid_data(lat: float, lng: float) -> tuple[NoaaGridData, AstronomicalData]:
+def fetch_grid_data(lat: float, lng: float) -> NoaaGridData:
     response = fetch(f"{NOAA_PROD_SERVER}/points/{lat},{lng}")
 
     properties = response.json()["properties"]
@@ -34,7 +33,7 @@ def fetch_grid_data(lat: float, lng: float) -> tuple[NoaaGridData, AstronomicalD
         y=properties["gridY"],
         forecastOfficeCode=properties["gridId"],
         forecastOfficeUri=properties["forecastOffice"],
-    ), AstronomicalData.parse(properties["astronomicalData"])
+    )
 
 
 @cache.cached(60 * 60, "noaa.24h_raw")
@@ -122,7 +121,6 @@ def build_weather_days_summary(
 class WeatherResult:
     grid: NoaaGridData
     units: Units
-    astro: AstronomicalData
     days: list[SingleDayForecastSummary]
     current: CurrentObservation | None
 
@@ -204,22 +202,6 @@ def fake_grid_data() -> NoaaGridData:
     )
 
 
-def fake_astronomical_data(now_: datetime) -> AstronomicalData:
-    tz = now_.tzinfo
-    today = now_.date()
-    return AstronomicalData(
-        sunrise=wall(today, 6, tz),
-        sunset=wall(today, 20, tz),
-        transit=wall(today, 13, tz),
-        civilTwilightBegin=wall(today, 5, tz) + timedelta(minutes=30),
-        civilTwilightEnd=wall(today, 20, tz) + timedelta(minutes=30),
-        nauticalTwilightBegin=wall(today, 5, tz),
-        nauticalTwilightEnd=wall(today, 21, tz),
-        astronomicalTwilightBegin=wall(today, 4, tz) + timedelta(minutes=30),
-        astronomicalTwilightEnd=wall(today, 21, tz) + timedelta(minutes=30),
-    )
-
-
 def fake_current_observation(
     now_: datetime, units: Units = DEFAULT_UNITS
 ) -> CurrentObservation:
@@ -263,7 +245,6 @@ def fake_weather_result(now: datetime, units: Units = DEFAULT_UNITS) -> WeatherR
     return WeatherResult(
         grid=fake_grid_data(),
         units=units,
-        astro=fake_astronomical_data(now),
         days=build_weather_days_summary(forecast_raw, now, units),
         current=fake_current_observation(now, units),
     )
@@ -278,7 +259,7 @@ def fetch_all_weather_data(
     if Config.NOAA_USE_FAKE_DATA:
         return fake_weather_result(now, units)
 
-    grid_data, astro_data = fetch_grid_data(lat, lng)
+    grid_data = fetch_grid_data(lat, lng)
     forecast_raw = fetch_gridpoint_raw_forecast(grid_data)
     days_summary = build_weather_days_summary(forecast_raw, now, units)
     current = current_observation(grid_data, lat, lng, units)
@@ -286,7 +267,6 @@ def fetch_all_weather_data(
     return WeatherResult(
         grid=grid_data,
         units=units,
-        astro=astro_data,
         days=days_summary,
         current=current,
     )

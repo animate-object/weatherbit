@@ -7,6 +7,7 @@ from flask import Flask, Request, Response, jsonify, request
 from flask_cors import CORS
 
 from weatherbit.airnow_aqi import AqiResult, fetch_all_aqi_data
+from weatherbit.astral_data import fetch_all_astral_data
 from weatherbit.cache import cache
 from weatherbit.config import Config
 from weatherbit.err import AppError
@@ -92,10 +93,12 @@ def index():
     if not isinstance(aqi, AqiResult):
         logger.warning("aqi service failed: %s", aqi)
         aqi = AqiResult.err()
-    weather = fetch_all_weather_data(datetime.now(tz), get_units(request))
+    now = datetime.now(tz)
+    weather = fetch_all_weather_data(now, get_units(request))
+    astral = fetch_all_astral_data(now)
 
     return Response(
-        build_header() + screen.draw(aqi, weather, tz),
+        build_header() + screen.draw(aqi, weather, astral, tz),
         content_type="application/octet-stream",
     )
 
@@ -110,6 +113,7 @@ def debug():
                 get_now(request),
                 get_units(request),
             ),
+            "astral": call_service(fetch_all_astral_data, get_now(request)),
         }
     )
 

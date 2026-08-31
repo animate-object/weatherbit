@@ -62,29 +62,6 @@ class NoaaGridData:
     forecastOfficeUri: str
 
 
-@dataclass
-class AstronomicalData:
-    sunrise: datetime
-    sunset: datetime
-    transit: datetime
-    civilTwilightBegin: datetime
-    civilTwilightEnd: datetime
-    nauticalTwilightBegin: datetime
-    nauticalTwilightEnd: datetime
-    astronomicalTwilightBegin: datetime
-    astronomicalTwilightEnd: datetime
-
-    @classmethod
-    def parse(cls, data: dict[str, str]) -> "AstronomicalData":
-        """NOAA sends astronomical times as ISO 8601 strings, not datetimes."""
-        return cls(
-            **{
-                key: require_aware(datetime.fromisoformat(value), key)
-                for key, value in data.items()
-            }
-        )
-
-
 class UnitValue(TypedDict):
     unitCode: str
     value: float | None
