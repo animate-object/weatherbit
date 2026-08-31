@@ -1,15 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CSS_PX_PER_MM,
+  clearEndpointOverride,
   clearPxPerMm,
   loadCollapsed,
+  loadEndpointOverride,
   loadPixelPerfect,
   loadPixelPerfectScale,
   loadPxPerMm,
+  loadUnit,
   saveCollapsed,
+  saveEndpointOverride,
   savePixelPerfect,
   savePixelPerfectScale,
   savePxPerMm,
+  saveUnit,
+  type Unit,
 } from "./calibration";
 import { decodeBitmap, type BitmapHeader } from "./bitmap";
 import { loadPanelCollapsed, savePanelCollapsed } from "./panelState";
@@ -18,6 +24,7 @@ import {
   loadConfig,
   screensUrl,
   withScreen,
+  withUnit,
   type ScreenInfo,
   type SimConfig,
 } from "./config";
@@ -47,6 +54,17 @@ export default function App() {
   );
   const [controlsCollapsed, setControlsCollapsed] = useState<boolean>(() =>
     loadPanelCollapsed("controls", false),
+  );
+  const [endpointOverride, setEndpointOverride] = useState<string | null>(() =>
+    loadEndpointOverride(),
+  );
+  const [unit, setUnit] = useState<Unit>(() => loadUnit());
+
+  const endpoint = endpointOverride ?? config.endpoint;
+
+  const bitmapUrl = useCallback(
+    (base: string, screenId: string) => withUnit(withScreen(base, screenId), unit),
+    [unit],
   );
 
   const toggleHeaderCollapsed = useCallback(() => {
@@ -92,6 +110,27 @@ export default function App() {
     clearPxPerMm();
   }, []);
 
+  const updateEndpointOverride = useCallback((value: string) => {
+    const trimmed = value.trim();
+    if (trimmed) {
+      setEndpointOverride(trimmed);
+      saveEndpointOverride(trimmed);
+    } else {
+      setEndpointOverride(null);
+      clearEndpointOverride();
+    }
+  }, []);
+
+  const resetEndpointOverride = useCallback(() => {
+    setEndpointOverride(null);
+    clearEndpointOverride();
+  }, []);
+
+  const updateUnit = useCallback((value: Unit) => {
+    setUnit(value);
+    saveUnit(value);
+  }, []);
+
   const fetchBitmap = useCallback(async (endpoint: string) => {
     setLoading(true);
     setError(null);
@@ -127,30 +166,62 @@ export default function App() {
       const cfg = await loadConfig();
       if (cancelled) return;
       setConfig(cfg);
-      void fetchBitmap(withScreen(cfg.endpoint, selectedScreen));
+      void fetchBitmap(bitmapUrl(endpointOverride ?? cfg.endpoint, selectedScreen));
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
+  const isFirstScreensRender = useRef(true);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
       try {
-        const res = await fetch(screensUrl(cfg.endpoint), { cache: "no-store" });
+        const res = await fetch(screensUrl(endpoint), { cache: "no-store" });
         if (!res.ok || cancelled) return;
         const list: ScreenInfo[] = await res.json();
-        if (!cancelled) setScreens(list);
+        if (cancelled) return;
+        setScreens(list);
+        // Endpoint changed after mount: switch off a screen id that doesn't
+        // exist on the new server so the dropdown and fetches stay in sync.
+        if (!isFirstScreensRender.current && list.length > 0) {
+          const stillValid = list.some((s) => s.id === selectedScreen);
+          if (!stillValid) {
+            setSelectedScreen(list[0].id);
+            void fetchBitmap(bitmapUrl(endpoint, list[0].id));
+          }
+        }
       } catch {
         // Screen list is a nicety; the fixed default screen still renders.
+      } finally {
+        isFirstScreensRender.current = false;
       }
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchBitmap]);
+  }, [endpoint]);
 
   const changeScreen = useCallback(
     (screenId: string) => {
       setSelectedScreen(screenId);
-      void fetchBitmap(withScreen(config.endpoint, screenId));
+      void fetchBitmap(bitmapUrl(endpoint, screenId));
     },
-    [config.endpoint, fetchBitmap],
+    [endpoint, bitmapUrl, fetchBitmap],
   );
+
+  const isFirstUnitRender = useRef(true);
+  useEffect(() => {
+    if (isFirstUnitRender.current) {
+      isFirstUnitRender.current = false;
+      return;
+    }
+    void fetchBitmap(bitmapUrl(endpoint, selectedScreen));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unit]);
 
   return (
     <div className="layout">
@@ -170,11 +241,16 @@ export default function App() {
       </div>
       <div className="layout__sidebar">
         <Controls
-          endpoint={config.endpoint}
+          endpoint={endpoint}
+          endpointOverridden={endpointOverride !== null}
+          onChangeEndpoint={updateEndpointOverride}
+          onResetEndpoint={resetEndpointOverride}
+          unit={unit}
+          onChangeUnit={updateUnit}
           loading={loading}
           error={error}
           lastFetched={lastFetched}
-          onRefresh={() => fetchBitmap(withScreen(config.endpoint, selectedScreen))}
+          onRefresh={() => fetchBitmap(bitmapUrl(endpoint, selectedScreen))}
           screens={screens}
           selectedScreen={selectedScreen}
           onChangeScreen={changeScreen}

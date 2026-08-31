@@ -18,6 +18,8 @@ const STORAGE_KEY = "ink-sim:px-per-mm";
 const COLLAPSED_KEY = "ink-sim:calibration-collapsed";
 const PIXEL_PERFECT_KEY = "ink-sim:pixel-perfect";
 const PIXEL_PERFECT_SCALE_KEY = "ink-sim:pixel-perfect-scale";
+const ENDPOINT_OVERRIDE_KEY = "ink-sim:endpoint-override";
+const UNIT_KEY = "ink-sim:unit";
 
 export function loadPxPerMm(): number {
   try {
@@ -110,6 +112,50 @@ export function loadPixelPerfectScale(): number | "auto" {
 export function savePixelPerfectScale(scale: number | "auto"): void {
   try {
     window.localStorage.setItem(PIXEL_PERFECT_SCALE_KEY, String(scale));
+  } catch {
+    /* private mode / storage disabled: session-only */
+  }
+}
+
+/** User-supplied endpoint override, or null to fall back to config.json. */
+export function loadEndpointOverride(): string | null {
+  try {
+    return window.localStorage.getItem(ENDPOINT_OVERRIDE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveEndpointOverride(endpoint: string): void {
+  try {
+    window.localStorage.setItem(ENDPOINT_OVERRIDE_KEY, endpoint);
+  } catch {
+    /* private mode / storage disabled: session-only */
+  }
+}
+
+export function clearEndpointOverride(): void {
+  try {
+    window.localStorage.removeItem(ENDPOINT_OVERRIDE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export type Unit = "si" | "us";
+
+/** API `unit` query param: "si" (default) or "us". */
+export function loadUnit(): Unit {
+  try {
+    return window.localStorage.getItem(UNIT_KEY) === "us" ? "us" : "si";
+  } catch {
+    return "si";
+  }
+}
+
+export function saveUnit(unit: Unit): void {
+  try {
+    window.localStorage.setItem(UNIT_KEY, unit);
   } catch {
     /* private mode / storage disabled: session-only */
   }

@@ -453,3 +453,41 @@ body {
 .controls__screen-row {
   padding-top: 8px;
 }
+
+.controls__endpoint-row {
+  align-items: center;
+}
+
+.controls__endpoint-input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 1px solid var(--panel-border);
+  padding: 2px 4px;
+  font-family: inherit;
+}
+
+.controls__endpoint-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.controls__endpoint-reset {
+  flex: 0 0 auto;
+  background: none;
+  border: 1px solid var(--panel-border);
+  color: var(--text-label);
+  cursor: pointer;
+  padding: 2px 6px;
+  line-height: 1;
+}
+
+.controls__endpoint-reset:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.controls__unit-toggle {
+  display: flex;
+  gap: 4px;
+}

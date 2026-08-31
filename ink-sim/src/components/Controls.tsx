@@ -1,8 +1,15 @@
+import { useEffect, useState } from "react";
 import type { ScreenInfo } from "../config";
+import type { Unit } from "../calibration";
 import PanelHeader from "./PanelHeader";
 
 interface ControlsProps {
   endpoint: string;
+  endpointOverridden: boolean;
+  onChangeEndpoint: (endpoint: string) => void;
+  onResetEndpoint: () => void;
+  unit: Unit;
+  onChangeUnit: (unit: Unit) => void;
   loading: boolean;
   error: string | null;
   lastFetched: Date | null;
@@ -16,6 +23,11 @@ interface ControlsProps {
 
 export default function Controls({
   endpoint,
+  endpointOverridden,
+  onChangeEndpoint,
+  onResetEndpoint,
+  unit,
+  onChangeUnit,
   loading,
   error,
   lastFetched,
@@ -26,6 +38,18 @@ export default function Controls({
   collapsed,
   onToggleCollapsed,
 }: ControlsProps) {
+  const [endpointDraft, setEndpointDraft] = useState(endpoint);
+
+  useEffect(() => {
+    setEndpointDraft(endpoint);
+  }, [endpoint]);
+
+  const submitEndpoint = () => {
+    if (endpointDraft.trim() && endpointDraft.trim() !== endpoint) {
+      onChangeEndpoint(endpointDraft);
+    }
+  };
+
   const status = error ? "ERROR" : loading ? "FETCHING" : lastFetched ? "OK" : "IDLE";
 
   return (
@@ -61,9 +85,49 @@ export default function Controls({
       {!collapsed && (
         <div id="controls-panel-body" className="panel__body">
           <div className="readout">
-            <div className="readout__row">
+            <div className="readout__row controls__endpoint-row">
               <span className="readout__label">Endpoint</span>
-              <span className="readout__value readout__value--wrap readout__value--compact">{endpoint}</span>
+              <input
+                className="readout__value readout__value--compact controls__endpoint-input"
+                type="text"
+                value={endpointDraft}
+                onChange={(e) => setEndpointDraft(e.target.value)}
+                onBlur={submitEndpoint}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") submitEndpoint();
+                }}
+              />
+              {endpointOverridden && (
+                <button
+                  type="button"
+                  className="controls__endpoint-reset"
+                  title="Reset to config.json default"
+                  onClick={onResetEndpoint}
+                >
+                  ↺
+                </button>
+              )}
+            </div>
+            <div className="readout__row">
+              <span className="readout__label">Units</span>
+              <div className="controls__unit-toggle">
+                <button
+                  type="button"
+                  className="calib__scale-btn"
+                  data-active={unit === "si"}
+                  onClick={() => onChangeUnit("si")}
+                >
+                  SI
+                </button>
+                <button
+                  type="button"
+                  className="calib__scale-btn"
+                  data-active={unit === "us"}
+                  onClick={() => onChangeUnit("us")}
+                >
+                  US
+                </button>
+              </div>
             </div>
             <div className="readout__row">
               <span className="readout__label">Last fetch</span>

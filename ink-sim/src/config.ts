@@ -34,6 +34,17 @@ export function withScreen(endpoint: string, screenId: string): string {
   return url.toString();
 }
 
+/** Bitmap endpoint URL with the given unit system ("si" default, "us") applied. */
+export function withUnit(endpoint: string, unit: "si" | "us"): string {
+  const url = new URL(endpoint);
+  if (unit === "us") {
+    url.searchParams.set("unit", "us");
+  } else {
+    url.searchParams.delete("unit");
+  }
+  return url.toString();
+}
+
 /** URL of the `/screens` listing endpoint, same origin as the bitmap endpoint. */
 export function screensUrl(endpoint: string): string {
   const url = new URL(endpoint);

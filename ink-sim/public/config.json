@@ -1,5 +1,5 @@
 {
-  "endpoint": "http://127.0.0.1:5001/?unit=us",
+  "endpoint": "http://127.0.0.1:5001/",
   "display": {
     "width": 200,
     "height": 200,
