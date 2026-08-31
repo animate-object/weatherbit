@@ -2,13 +2,13 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import tzinfo
 
 from weatherbit.airnow_aqi import AqiResult
-from weatherbit.graphics.dashboard import draw_dashboard
 from weatherbit.graphics.dashboard_alt import draw_dashboard_alt
 from weatherbit.noaa.noaa_weather import WeatherResult
 
-DrawFn = Callable[[AqiResult, WeatherResult], bytes]
+DrawFn = Callable[[AqiResult, WeatherResult, tzinfo], bytes]
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,7 @@ class ScreenSpec:
 
 
 _SCREENS = [
-    ScreenSpec("dashboard", "Dashboard", draw_dashboard),
+    ScreenSpec("dashboard", "Dashboard", draw_dashboard_alt),
     ScreenSpec("dashboard_alt", "Dashboard (alt)", draw_dashboard_alt),
 ]
 

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -5,7 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import Flask, Request, Response, jsonify, request
 from flask_cors import CORS
 
-from weatherbit.airnow_aqi import fetch_all_aqi_data
+from weatherbit.airnow_aqi import AqiResult, fetch_all_aqi_data
 from weatherbit.cache import cache
 from weatherbit.config import Config
 from weatherbit.err import AppError
@@ -13,6 +14,8 @@ from weatherbit.graphics.registry import DEFAULT_SCREEN, SCREENS
 from weatherbit.json_provider import DunderJSONProvider
 from weatherbit.noaa.noaa_weather import fetch_all_weather_data
 from weatherbit.units import Units, parse_units
+
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 app.json = DunderJSONProvider(app)
@@ -84,11 +87,15 @@ def index():
     if screen is None:
         return jsonify({"message": f"unknown screen: {screen_id}"}), 404
 
-    aqi = fetch_all_aqi_data()
-    weather = fetch_all_weather_data(get_now(request), get_units(request))
+    tz = get_tz(request)
+    aqi = call_service(fetch_all_aqi_data)
+    if not isinstance(aqi, AqiResult):
+        logger.warning("aqi service failed: %s", aqi)
+        aqi = AqiResult.err()
+    weather = fetch_all_weather_data(datetime.now(tz), get_units(request))
 
     return Response(
-        build_header() + screen.draw(aqi, weather),
+        build_header() + screen.draw(aqi, weather, tz),
         content_type="application/octet-stream",
     )
 

@@ -76,6 +76,11 @@ class AqiResult:
     reporting_area: str
     current: list[AqiComponent]
     forecast: list[AqiBaseComponent]
+    ok: bool = True
+
+    @property
+    def is_err(self) -> bool:
+        return not self.ok
 
     @property
     def primary(self) -> AqiComponent:
@@ -87,6 +92,12 @@ class AqiResult:
             return None
 
         return max(self.forecast, key=lambda c: c.category_code)
+
+    @staticmethod
+    def err(reporting_area: str = "") -> "AqiResult":
+        """Placeholder result for when AQI data couldn't be fetched; cells
+        rendering it should show an error state rather than fake data."""
+        return AqiResult(reporting_area=reporting_area, current=[], forecast=[], ok=False)
 
 
 def fetch(url: str, api_key: str, reporting_area: str):
