@@ -88,32 +88,32 @@ def index():
     if screen is None:
         return jsonify({"message": f"unknown screen: {screen_id}"}), 404
 
-    tz = get_tz(request)
-    aqi = call_service(fetch_all_aqi_data)
+    now = get_now(request)
+    aqi = call_service(fetch_all_aqi_data, now)
     if not isinstance(aqi, AqiResult):
         logger.warning("aqi service failed: %s", aqi)
         aqi = AqiResult.err()
-    now = datetime.now(tz)
     weather = fetch_all_weather_data(now, get_units(request))
     astral = fetch_all_astral_data(now)
 
     return Response(
-        build_header() + screen.draw(aqi, weather, astral, tz),
+        build_header() + screen.draw(aqi, weather, astral, now),
         content_type="application/octet-stream",
     )
 
 
 @app.get("/debug")
 def debug():
+    now = get_now(request)
     return jsonify(
         {
-            "aqi": call_service(fetch_all_aqi_data),
+            "aqi": call_service(fetch_all_aqi_data, now),
             "weather": call_service(
                 fetch_all_weather_data,
-                get_now(request),
+                now,
                 get_units(request),
             ),
-            "astral": call_service(fetch_all_astral_data, get_now(request)),
+            "astral": call_service(fetch_all_astral_data, now),
         }
     )
 

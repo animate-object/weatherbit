@@ -1,7 +1,7 @@
 # sample data
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import requests
 
@@ -171,10 +171,10 @@ def fetch_forecast_aqi_data(
     return forecast_today, forecast_tomorrow
 
 
-def fake_aqi_result() -> AqiResult:
+def fake_aqi_result(now: datetime) -> AqiResult:
     """Static stand-in for AqiResult, for prototyping when AirNow is patchy."""
-    today = date.today().isoformat()
-    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    today = now.date().isoformat()
+    tomorrow = (now.date() + timedelta(days=1)).isoformat()
     return AqiResult(
         reporting_area="FAKE",
         current=[
@@ -214,9 +214,9 @@ def fake_aqi_result() -> AqiResult:
     )
 
 
-def fetch_all_aqi_data() -> AqiResult:
+def fetch_all_aqi_data(now: datetime) -> AqiResult:
     if Config.AIRNOW_USE_FAKE_DATA:
-        return fake_aqi_result()
+        return fake_aqi_result(now)
 
     api_key = Config.AIRNOW_API_KEY
     reporting_area = Config.REPORTING_AREA

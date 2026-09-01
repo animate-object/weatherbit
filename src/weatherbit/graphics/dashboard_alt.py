@@ -2,7 +2,7 @@
 with the astro cell left blank for now."""
 
 from dataclasses import dataclass
-from datetime import datetime, tzinfo
+from datetime import datetime
 
 from weatherbit.airnow_aqi import AqiBaseComponent, AqiResult
 from weatherbit.astral_data import AstralResult
@@ -91,14 +91,17 @@ def fill_current_temp(region: Region, draw: Draw, weather: WeatherResult):
 
 
 def fill_current_weather(
-    region: Region, draw: Draw, weather: WeatherResult, astral: AstralResult
+    region: Region,
+    draw: Draw,
+    weather: WeatherResult,
+    astral: AstralResult,
+    now: datetime,
 ):
     if weather.current is None:
         return
 
     significant = weather.current.significant_weather
-    observed_at = weather.current.observed_at
-    is_daytime = astral.today.sunrise <= observed_at <= astral.today.sunset
+    is_daytime = astral.today.sunrise <= now <= astral.today.sunset
     glyph = glyph_for_weather(significant.weather.value, is_daytime)
     draw_text_rows(draw, region, [[glyph, Weather.LG]])
 
@@ -156,11 +159,11 @@ def fill_am_pm_weather(
     )
 
 
-def fill_header(region: Region, draw: Draw, astral: AstralResult, tz: tzinfo) -> None:
+def fill_header(region: Region, draw: Draw, astral: AstralResult, now: datetime) -> None:
     draw.rectangle(region.as_draw_box(), fill=INK)
 
-    sunrise = astral.today.sunrise.astimezone(tz)
-    sunset = astral.today.sunset.astimezone(tz)
+    sunrise = astral.today.sunrise.astimezone(now.tzinfo)
+    sunset = astral.today.sunset.astimezone(now.tzinfo)
     items = [
         sunrise.strftime("%-m/%-d"),
         sunrise.strftime("%H:%M"),
@@ -174,10 +177,10 @@ def fill_header(region: Region, draw: Draw, astral: AstralResult, tz: tzinfo) ->
         draw.text((cell.anchor - box.top_left).as_coords(), text, PAPER, Text.SM)
 
 
-def fill_now(region: Region, draw: Draw, tz: tzinfo) -> None:
+def fill_now(region: Region, draw: Draw, now: datetime) -> None:
     draw.rectangle(region.as_draw_box(), fill=INK)
 
-    text = datetime.now(tz).strftime("%H:%M")
+    text = now.strftime("%H:%M")
     box = Region.measure_text(draw, text, Text.SM)
     placed = region.stack_rows([box.dimensions], 0, HAlign.CENTER, VAlign.MIDDLE)[0]
     draw.text((placed.anchor - box.top_left).as_coords(), text, PAPER, Text.SM)
@@ -195,7 +198,7 @@ def fill_forecast_aqi(
 
 
 def pick_aqi_forecast(
-    aqi: AqiResult, tz: tzinfo
+    aqi: AqiResult, now: datetime
 ) -> tuple[AqiBaseComponent | None, bool]:
     """Before noon, today's forecast is still ahead of us and worth showing.
 
@@ -204,8 +207,7 @@ def pick_aqi_forecast(
     if tomorrow's isn't published yet. Returns the chosen forecast and whether
     it belongs in the "today" row.
     """
-    now = datetime.now(tz)
-    noon = wall(now.date(), 12, tz)
+    noon = wall(now.date(), 12, now.tzinfo)
 
     if now >= noon and aqi.forecast_tomorrow is not None:
         return aqi.forecast_tomorrow, False
@@ -214,13 +216,13 @@ def pick_aqi_forecast(
 
 
 def draw_dashboard_alt(
-    aqi: AqiResult, weather: WeatherResult, astral: AstralResult, tz: tzinfo
+    aqi: AqiResult, weather: WeatherResult, astral: AstralResult, now: datetime
 ) -> bytes:
     img, draw = init_img((200, 200))
 
     regions = build_regions_alt(draw)
 
-    guarded("header", regions.header, draw, fill_header, astral, tz)
+    guarded("header", regions.header, draw, fill_header, astral, now)
     # row 1 - current conditions
     guarded("current_aqi", regions.top_left, draw, fill_current_aqi, aqi)
     guarded("current_temp", regions.top_center, draw, fill_current_temp, weather)
@@ -231,14 +233,15 @@ def draw_dashboard_alt(
         fill_current_weather,
         weather,
         astral,
+        now,
     )
     # row 2/3 left cells: the AQI forecast goes in whichever row its valid date
     # actually falls on, and "now" fills the other one.
-    forecast, aqi_today = pick_aqi_forecast(aqi, tz)
+    forecast, aqi_today = pick_aqi_forecast(aqi, now)
     aqi_cell = regions.mid_left if aqi_today else regions.bottom_left
     now_cell = regions.bottom_left if aqi_today else regions.mid_left
     guarded("forecast_aqi", aqi_cell, draw, fill_forecast_aqi, forecast)
-    guarded("now", now_cell, draw, fill_now, tz)
+    guarded("now", now_cell, draw, fill_now, now)
 
     guarded("today_high_low", regions.mid_center, draw, fill_today_high_low, weather)
     guarded("today_weather", regions.mid_right, draw, fill_today_weather, weather)

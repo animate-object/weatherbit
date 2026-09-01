@@ -2,14 +2,14 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import tzinfo
+from datetime import datetime
 
 from weatherbit.airnow_aqi import AqiResult
 from weatherbit.astral_data import AstralResult
 from weatherbit.graphics.dashboard_alt import draw_dashboard_alt
 from weatherbit.noaa.noaa_weather import WeatherResult
 
-DrawFn = Callable[[AqiResult, WeatherResult, AstralResult, tzinfo], bytes]
+DrawFn = Callable[[AqiResult, WeatherResult, AstralResult, datetime], bytes]
 
 
 @dataclass(frozen=True)
