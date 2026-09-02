@@ -17,7 +17,7 @@ from weatherbit.graphics.screen import (
 )
 from weatherbit.graphics.types import HAlign, Point, Region, VAlign
 from weatherbit.graphics.weather import Weather, glyph_for_weather
-from weatherbit.noaa.day_summary import SingleDayForecastSummary
+from weatherbit.noaa.day_summary import SingleDayForecastSummary, SummaryValue
 from weatherbit.noaa.noaa_types import wall
 from weatherbit.noaa.noaa_weather import WeatherResult
 
@@ -106,19 +106,26 @@ def fill_current_weather(
     draw_text_rows(draw, region, [[glyph, Weather.LG]])
 
 
-def fill_today_high_low(region: Region, draw: Draw, weather: WeatherResult):
-    today = weather.days[0]
-    high = today.high or "err"
-    low = today.low or "err"
+def _format_temp(value: SummaryValue | None) -> str:
+    if value is None:
+        return "-"
+    return f"{value.value:.0f}{value.friendly_unit}"
+
+
+def fill_high_low(region: Region, draw: Draw, day: SingleDayForecastSummary):
     draw_text_rows(
         draw,
         region,
         [
-            [f"{high.value:.0f}{high.friendly_unit}", Text.MD],
-            [f"{low.value:.0f}{low.friendly_unit}", Text.MD],
+            [_format_temp(day.high), Text.MD],
+            [_format_temp(day.low), Text.MD],
         ],
         4,
     )
+
+
+def fill_today_high_low(region: Region, draw: Draw, weather: WeatherResult):
+    fill_high_low(region, draw, weather.days[0])
 
 
 def fill_today_weather(region: Region, draw: Draw, weather: WeatherResult):
@@ -126,18 +133,7 @@ def fill_today_weather(region: Region, draw: Draw, weather: WeatherResult):
 
 
 def fill_tomorrow_high_low(region: Region, draw: Draw, weather: WeatherResult):
-    tomorrow = weather.days[1]
-    high = tomorrow.high
-    low = tomorrow.low
-    draw_text_rows(
-        draw,
-        region,
-        [
-            [f"{high.value:.0f}{high.friendly_unit}", Text.MD],
-            [f"{low.value:.0f}{low.friendly_unit}", Text.MD],
-        ],
-        4,
-    )
+    fill_high_low(region, draw, weather.days[1])
 
 
 def fill_tomorrow_weather(region: Region, draw: Draw, weather: WeatherResult):
@@ -159,7 +155,9 @@ def fill_am_pm_weather(
     )
 
 
-def fill_header(region: Region, draw: Draw, astral: AstralResult, now: datetime) -> None:
+def fill_header(
+    region: Region, draw: Draw, astral: AstralResult, now: datetime
+) -> None:
     draw.rectangle(region.as_draw_box(), fill=INK)
 
     sunrise = astral.today.sunrise.astimezone(now.tzinfo)
