@@ -11,7 +11,13 @@ from weatherbit.astral_data import fetch_all_astral_data
 from weatherbit.cache import cache
 from weatherbit.config import Config
 from weatherbit.err import AppError
-from weatherbit.graphics.registry import DEFAULT_SCREEN, SCREENS
+from weatherbit.graphics.registry import (
+    DEFAULT_SCREEN,
+    SCREENS,
+    ScreenSpec,
+    UnknownScreenError,
+    resolve_screens,
+)
 from weatherbit.json_provider import DunderJSONProvider
 from weatherbit.noaa.noaa_weather import fetch_all_weather_data
 from weatherbit.units import Units, parse_units
@@ -41,7 +47,23 @@ def build_header() -> bytes:
         + (200).to_bytes(2, "little")
         + (200).to_bytes(2, "little")
     )
-    header_ = version_w_h.ljust(8)
+    header_ = version_w_h.ljust(8, b"\x00")
+
+    return header_
+
+
+def build_v2_header(screenct: int) -> bytes:
+    """8 byte header:
+    0         1    2    3   4     5         6   7
+    version  |16 bit w |16 bit h| screen_ct |2x reserved
+    """
+    version_w_h: bytes = (
+        (2).to_bytes(1, "little")
+        + (200).to_bytes(2, "little")
+        + (200).to_bytes(2, "little")
+        + (screenct).to_bytes(1, "little")
+    )
+    header_ = version_w_h.ljust(8, b"\x00")
 
     return header_
 
@@ -81,12 +103,29 @@ def screens():
     return jsonify([{"id": s.id, "label": s.label} for s in SCREENS.values()])
 
 
-@app.get("/")
-def index():
+def get_screens(request: Request) -> tuple[list[ScreenSpec], bool]:
+    """Screens to render, plus whether the v2 (multi-screen) header applies.
+
+    An absent or empty ``?screens`` keeps the v1 single-screen behavior driven
+    by ``?screen``.
+    """
+    requested = resolve_screens(request.args.get("screens", ""))
+    if requested:
+        return requested, True
+
     screen_id = request.args.get("screen", DEFAULT_SCREEN)
     screen = SCREENS.get(screen_id)
     if screen is None:
-        return jsonify({"message": f"unknown screen: {screen_id}"}), 404
+        raise UnknownScreenError(screen_id)
+    return [screen], False
+
+
+@app.get("/")
+def index():
+    try:
+        screens_, multi = get_screens(request)
+    except UnknownScreenError as e:
+        return jsonify({"message": str(e)}), 404
 
     now = get_now(request)
     aqi = call_service(fetch_all_aqi_data, now)
@@ -96,10 +135,10 @@ def index():
     weather = fetch_all_weather_data(now, get_units(request))
     astral = fetch_all_astral_data(now)
 
-    return Response(
-        build_header() + screen.draw(aqi, weather, astral, now),
-        content_type="application/octet-stream",
-    )
+    header = build_v2_header(len(screens_)) if multi else build_header()
+    payload = b"".join(screen.draw(aqi, weather, astral, now) for screen in screens_)
+
+    return Response(header + payload, content_type="application/octet-stream")
 
 
 @app.get("/debug")

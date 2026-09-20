@@ -1,12 +1,9 @@
-"""Dashboard layout: a thin date/sunrise/sunset header band above a 3x3 grid,
-with the astro cell left blank for now."""
-
-from dataclasses import dataclass
 from datetime import datetime
 
 from weatherbit.airnow_aqi import AqiBaseComponent, AqiResult
 from weatherbit.astral_data import AstralResult
 from weatherbit.graphics.fonts import Text
+from weatherbit.graphics.layout import build_three_by_three_layout
 from weatherbit.graphics.screen import (
     INK,
     PAPER,
@@ -21,48 +18,7 @@ from weatherbit.noaa.day_summary import SingleDayForecastSummary, SummaryValue
 from weatherbit.noaa.noaa_types import wall
 from weatherbit.noaa.noaa_weather import WeatherResult
 
-MAX = Point.from_coords([200, 200])
-
-HEADER_HEIGHT = 26
 DIVIDER_WIDTH = 2
-
-
-@dataclass
-class DashboardAltRegions:
-    header: Region
-    top_left: Region
-    top_center: Region
-    top_right: Region
-    mid_left: Region
-    mid_center: Region
-    mid_right: Region
-    bottom_left: Region
-    bottom_center: Region
-    bottom_right: Region
-
-
-def build_regions_alt(draw: Draw) -> DashboardAltRegions:
-    canvas = Region.from_size(MAX.as_coords())
-    header, grid = canvas.split_rows([HEADER_HEIGHT, canvas.height - HEADER_HEIGHT])
-    rows = grid.split_rows(3)
-
-    dividers = [header.bottom - 1, *(row.bottom - 1 for row in rows[:-1])]
-    for y in dividers:
-        draw.line([(canvas.left, y), (canvas.right - 1, y)], INK, width=DIVIDER_WIDTH)
-
-    cells = [row.split_columns(3) for row in rows]
-    return DashboardAltRegions(
-        header=header,
-        top_left=cells[0][0],
-        top_center=cells[0][1],
-        top_right=cells[0][2],
-        mid_left=cells[1][0],
-        mid_center=cells[1][1],
-        mid_right=cells[1][2],
-        bottom_left=cells[2][0],
-        bottom_center=cells[2][1],
-        bottom_right=cells[2][2],
-    )
 
 
 def fill_current_aqi(region: Region, draw: Draw, aqi: AqiResult):
@@ -213,12 +169,12 @@ def pick_aqi_forecast(
     return aqi.forecast_today, True
 
 
-def draw_dashboard_alt(
+def draw_dashboard(
     aqi: AqiResult, weather: WeatherResult, astral: AstralResult, now: datetime
 ) -> bytes:
     img, draw = init_img((200, 200))
 
-    regions = build_regions_alt(draw)
+    regions = build_three_by_three_layout(draw)
 
     guarded("header", regions.header, draw, fill_header, astral, now)
     # row 1 - current conditions
